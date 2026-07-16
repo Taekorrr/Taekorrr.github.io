@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>견적 안내문 생성기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f8fafc; }
+        .section-card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); padding: 1.5rem; margin-bottom: 1.5rem; }
+        .input-label { display: block; font-size: 0.875rem; font-weight: 600; color: #4b5563; margin-bottom: 0.5rem; }
+        .text-input, .select-input { width: 100%; padding: 0.625rem; border: 1px solid #d1d5db; border-radius: 0.5rem; font-size: 0.95rem; transition: border-color 0.2s; background-color: white; }
+        .text-input:focus, .select-input:focus { outline: none; border-color: #f97316; ring: 2px solid #fdba74; }
+        .qty-input { background-color: #fefce8; border: 1px solid #fde047; font-weight: 800; color: #854d0e; }
+        .calc-hint { font-size: 10px; color: #94a3b8; margin-top: 4px; display: block; text-align: center; min-height: 15px; }
+        .zone-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr; gap: 0.5rem; align-items: start; }
+        input[type="number"]:not([name="qty"])::-webkit-outer-spin-button, input[type="number"]:not([name="qty"])::-webkit-inner-spin-button {-webkit-appearance: none;margin: 0;}
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <div class="flex items-center justify-between mb-6 bg-white p-6 rounded-2xl shadow-sm">
+            <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <span class="text-orange-500"><i class="fa-solid fa-tags"></i></span> 견적 안내문 생성기
+            </h1>
+            <button onclick="clearAllData()" class="text-xs text-gray-400 hover:text-red-500 underline">초기화</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div class="lg:col-span-7 space-y-6 overflow-y-auto pr-2" style="height: 85vh;">
+                
+                <div class="section-card">
+                    <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-gray-800">
+                        <i class="fa-solid fa-location-dot text-orange-500"></i> 현장 및 비용 설정
+                    </h2>
+                    <div class="space-y-4">
+                        <div class="input-group">
+                            <label class="input-label">주소 또는 평형</label>
+                            <input type="text" id="address" class="text-input" placeholder="예: 서초 래미안 34평형" oninput="updateAll()">
+                        </div>
+                        <div class="grid grid-cols-2 md:flex md:items-end gap-4">
+                            <div class="md:flex-[2]">
+                                <label class="input-label">기본 시공비</label>
+                                <input type="text" id="installFee" class="text-input text-right" value="200,000" oninput="formatAndCalculate(this)">
+                            </div>
+                            <div class="md:flex-[2]">
+                                <label class="input-label">계약금</label>
+                                <input type="text" id="downPayment" class="text-input text-right" value="200,000" oninput="formatAndCalculate(this)">
+                            </div>
+                            <div class="md:flex-[1.5]">
+                                <label class="input-label">매트크기(mm)</label>
+                                <input type="number" id="matSize" class="text-input text-right" value="680" oninput="updateAll()">
+                            </div>
+                            <div class="md:flex-[2]">
+                                <label class="input-label text-orange-600 font-bold">할인 금액 선택</label>
+                                <select id="discountSelect" class="select-input font-bold text-orange-600" onchange="updateAll()">
+                                    <option value="0">할인 없음</option>
+                                    <option value="100000">10만원 할인</option>
+                                    <option value="200000" selected>20만원 할인</option>
+                                </select>
+                            </div>
+                            <div class="md:flex-[3]">
+                                <label class="input-label">할인 명칭(문구)</label>
+                                <input type="text" id="discountName" class="text-input text-right" value="봄맞이 시공비 0원 이벤트" oninput="updateAll()">
+                            </div>
+                            <div class="md:flex-[2]">
+                                <label class="input-label">시공 방식</label>
+                                <select id="installtype" class="select-input font-bold text-blue-600" onchange="updateAll()">
+                                    <option value="professional" selected>전문 시공</option>
+                                    <option value="self">셀프 (택배)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold flex items-center gap-2 text-gray-800"><i class="fa-solid fa-pen-to-square text-orange-500"></i> 구역별 상세 수량</h2>
+                        <button type="button" onclick="addZone()" class="text-sm bg-orange-100 text-orange-600 px-3 py-1 rounded-full font-bold hover:bg-orange-200"><i class="fa-solid fa-plus"></i> 구역 추가</button>
+                    </div>
+                    <div class="zone-row px-3 mb-2 text-[11px] font-bold text-gray-400 text-center border-b pb-2 uppercase">
+                        <div>구역명</div><div>가로(mm)</div><div>세로(mm)</div><div>가로(장)</div><div>세로(장)</div><div>수량(장)</div>
+                    </div>
+                    <div class="space-y-3" id="zoneContainer"></div>
+
+                    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 bg-orange-50 rounded-xl border border-orange-100">
+                            <span class="text-xs font-bold text-orange-700 block mb-1">전체 수량 합계</span>
+                            <span class="text-2xl font-black text-orange-600" id="totalQtyDisplay">0장</span>
+                        </div>
+                        <div class="p-4 bg-green-50 rounded-xl border border-green-100">
+                            <label class="text-xs font-bold text-green-700 block mb-1">리퍼브 수량</label>
+                            <input type="number" id="refurbQty" class="w-full p-1 border rounded font-bold text-green-700" value="0" oninput="syncQty('refurb')">
+                        </div>
+                        <div class="p-4 bg-blue-50 rounded-xl border border-blue-100">
+                            <label class="text-xs font-bold text-blue-700 block mb-1">정품 수량</label>
+                            <input type="number" id="mainQty" class="w-full p-1 border rounded font-bold text-blue-700" value="0" oninput="syncQty('main')">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-gray-800"><i class="fa-solid fa-won-sign text-orange-500"></i> 제품 단가 설정</h2>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="space-y-3 p-3 bg-gray-50 rounded-lg">
+                            <h3 class="text-sm font-bold text-gray-600 border-b pb-1">2.2cm 라인업</h3>
+                            <div class="flex justify-between items-center"><span class="text-xs">리퍼브 단가</span><input type="text" id="price22_refurb" class="text-input text-right font-bold w-24 p-1" value="28,600" oninput="formatAndCalculate(this)"></div>
+                            <div class="flex justify-between items-center"><span class="text-xs">정품 단가</span><input type="text" id="price22_main" class="text-input text-right font-bold w-24 p-1" value="33,000" oninput="formatAndCalculate(this)"></div>
+                        </div>
+                        <div class="space-y-3 p-3 bg-gray-50 rounded-lg">
+                            <h3 class="text-sm font-bold text-gray-600 border-b pb-1">2.6cm 라인업</h3>
+                            <div class="flex justify-between items-center"><span class="text-xs">리퍼브 단가</span><input type="text" id="price26_refurb" class="text-input text-right font-bold w-24 p-1" value="31,900" oninput="formatAndCalculate(this)"></div>
+                            <div class="flex justify-between items-center"><span class="text-xs">정품 단가</span><input type="text" id="price26_main" class="text-input text-right font-bold w-24 p-1" value="36,300" oninput="formatAndCalculate(this)"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-green-50 rounded-xl border border-green-100 space-y-3">
+                        <h3 class="text-sm font-bold text-green-700 border-b border-green-200 pb-2 mb-2"><i class="fa-solid fa-money-bill-wave mr-1"></i> 현금 결제 할인 설정</h3>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-green-800">총 결제액 할인율 (%)</span>
+                            <input type="number" id="cashDiscountRate" class="text-input text-right font-bold w-24 p-1 text-green-700 border-green-300 bg-white" value="0" oninput="updateAll()">
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-green-800">현금 결제 장당 할인율 (%)</span>
+                            <input type="number" step="0.01" id="cashDiscountItemRate" class="text-input text-right font-bold w-24 p-1 text-green-700 border-green-300 bg-white" value="9.09" oninput="updateAll()">
+                        </div>
+                        <p class="text-[10px] text-green-600 mt-1">* 0으로 입력 시 할인되지 않은 금액이 동일하게 출력됩니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5 flex flex-col gap-6" style="height: 85vh;">
+                <div class="bg-white rounded-2xl shadow-lg flex flex-col h-full overflow-hidden border-2 border-orange-100">
+                    <div class="p-4 bg-orange-50 border-b border-orange-100 flex justify-between items-center">
+                        <span class="font-bold text-gray-700"><i class="fa-regular fa-paper-plane mr-2"></i>안내문 미리보기</span>
+                        
+                        <div class="flex items-center gap-3"> 
+                            <div class="flex items-center gap-2 bg-gray-50 px-2 py-1 rounded-lg border border-orange-200">
+                                <span class="text-[11px] font-bold text-orange-600">오차 범위</span>
+                                <input type="number" id="marginQty" class="w-8 text-center font-bold text-orange-600 outline-none bg-transparent" value="0" readonly>
+                                <span class="text-[11px] font-bold text-orange-600">장</span>
+                            </div>
+                            
+                            <button onclick="copyText()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold transition">복사하기</button>
+                        </div>
+                    </div>                    
+                    <textarea id="output" class="w-full h-full p-6 text-[14px] leading-relaxed font-sans focus:outline-none resize-none" readonly></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const f = (n) => new Intl.NumberFormat('ko-KR').format(n);
+        const p = (s) => parseInt(String(s).replace(/[^0-9]/g, '')) || 0;
+
+        // 받침이 있으면 '은', 없으면 '는' 반환
+        const getJosa = (str) => {
+            const lastChar = str.charCodeAt(str.length - 1);
+            // 한글 범위(가~힣)가 아니면 기본값 '은/는' 반환
+            if (lastChar < 0xAC00 || lastChar > 0xD7A3) return "은/는";
+            return (lastChar - 0xAC00) % 28 > 0 ? "은" : "는";
+        };
+
+        // 순서대로 사용할 색상 배열
+        const colors = ["빨간", "파란", "초록", "보라", "주황", "노란", "푸른"];
+
+        let zoneCount = 0;
+
+        function syncQty(type) {
+            const total = parseInt(document.getElementById('totalQtyDisplay').innerText) || 0;
+            const mainEl = document.getElementById('mainQty');
+            const refurbEl = document.getElementById('refurbQty');
+            if (type === 'refurb') {
+                let rVal = parseInt(refurbEl.value) || 0;
+                if (rVal > total) { rVal = total; refurbEl.value = total; }
+                mainEl.value = total - rVal;
+            } else {
+                let mVal = parseInt(mainEl.value) || 0;
+                if (mVal > total) { mVal = total; mainEl.value = total; }
+                refurbEl.value = total - mVal;
+            }
+            updateAll();
+        }
+
+        function addZone(name = "", w = "", l = "", wq = "", lq = "") {
+            zoneCount++;
+            const container = document.getElementById('zoneContainer');
+            const zoneId = `zone_${zoneCount}`;
+            const div = document.createElement('div');
+            div.id = `wrapper_${zoneId}`;
+            div.className = "relative zone-row p-3 border rounded-lg bg-gray-50 group hover:border-orange-200 transition";
+            div.innerHTML = `
+                <div><input type="text" class="text-input font-bold zone-name" value="${name}" placeholder="구역명" oninput="updateAll()"></div>
+                <div><input type="number" class="text-input text-right zone-w" value="${w}" placeholder="가로" oninput="updateAll()"></div>
+                <div><input type="number" class="text-input text-right zone-h" value="${l}" placeholder="세로" oninput="updateAll()"></div>
+                <div><input type="number" step="0.01" class="text-input text-right zone-w-qty" value="${wq}" placeholder="가로장" oninput="updateAll()"><span class="calc-hint zone-w-hint text-blue-500 font-bold"></span></div>
+                <div><input type="number" step="0.01" class="text-input text-right zone-h-qty" value="${lq}" placeholder="세로장" oninput="updateAll()"><span class="calc-hint zone-h-hint text-blue-500 font-bold"></span></div>
+                <div><input type="number" class="text-input text-right qty-input zone-qty" name="qty" placeholder="수량" oninput="updateAll()"><span class="calc-hint zone-calc-result font-bold text-orange-400"></span></div>
+                <button onclick="removeZone('${zoneId}')" class="absolute -top-2 -right-2 bg-gray-400 text-white w-5 h-5 rounded-full text-[10px] opacity-0 group-hover:opacity-100 transition flex items-center justify-center hover:bg-red-500"><i class="fa-solid fa-xmark"></i></button>
+            `;
+            container.appendChild(div);
+            updateAll();
+        }
+
+        function removeZone(id) {
+            const el = document.getElementById(`wrapper_${id}`);
+            if (el) el.remove();
+            updateAll();
+        }
+
+        function formatAndCalculate(el) {
+            let val = p(el.value);
+            el.value = val ? f(val) : '';
+            updateAll();
+        }
+
+function updateAll() {
+            try {
+                const addr = document.getElementById('address').value || '주소';
+                const baseInstallFee = p(document.getElementById('installFee').value);
+
+                const dPay = p(document.getElementById('downPayment').value);
+                const matSize = parseFloat(document.getElementById('matSize').value) || 680;
+                
+                const p22m = p(document.getElementById('price22_main').value);
+                const p22r = p(document.getElementById('price22_refurb').value);
+                const p26m = p(document.getElementById('price26_main').value);
+                const p26r = p(document.getElementById('price26_refurb').value);
+
+                const zoneWrappers = document.getElementById('zoneContainer').children;
+                const activeZones = [];
+                let newTotalQty = 0;
+                
+
+                for (let wrapper of zoneWrappers) {
+                    const name = wrapper.querySelector('.zone-name').value;
+                    const wMm = parseFloat(wrapper.querySelector('.zone-w').value) || 0;
+                    const hMm = parseFloat(wrapper.querySelector('.zone-h').value) || 0;
+                    const wQty = parseFloat(wrapper.querySelector('.zone-w-qty').value) || 0;
+                    const lQty = parseFloat(wrapper.querySelector('.zone-h-qty').value) || 0;
+                    const qtyInput = wrapper.querySelector('.zone-qty');
+                    
+                    const wCalc = wMm > 0 ? (wMm / matSize).toFixed(2) : 0;
+                    const lCalc = hMm > 0 ? (hMm / matSize).toFixed(2) : 0;
+                    
+                    const wHint = wrapper.querySelector('.zone-w-hint');
+                    const hHint = wrapper.querySelector('.zone-h-hint');
+                    if(wHint) wHint.innerText = wMm > 0 ? `${wCalc}` : "";
+                    if(hHint) hHint.innerText = hMm > 0 ? `${lCalc}` : "";
+
+                    let currentZoneQty = (wQty > 0 && lQty > 0) ? Math.ceil(wQty * lQty) : (parseInt(qtyInput.value) || 0);
+                    if (wQty > 0 && lQty > 0) qtyInput.value = currentZoneQty;
+
+                    const totalPrecise = (wCalc * lCalc).toFixed(2);
+                    const calcResult = wrapper.querySelector('.zone-calc-result');
+                    if(calcResult) calcResult.innerText = (wCalc > 0 && lCalc > 0) ? `${totalPrecise}` : "";
+
+                    
+                    if (name && currentZoneQty > 0) {
+                        activeZones.push({ name, qty: currentZoneQty });
+                        newTotalQty += currentZoneQty;
+                    }
+                }
+                
+                const prevTotal = parseInt(document.getElementById('totalQtyDisplay').innerText) || 0;
+                document.getElementById('totalQtyDisplay').innerText = newTotalQty + '장';
+
+                const mQty = Math.round(newTotalQty * 0.05);
+                const marginInput = document.getElementById('marginQty');
+                if(marginInput) marginInput.value = mQty;
+
+                // -----------------------------------------------------------------
+                // [위치 변경] 수량 연산 버그를 막기 위해 수량 동기화를 할인 판단보다 '먼저' 수행합니다.
+                let actualMainQty = parseInt(document.getElementById('mainQty').value) || 0;
+                let actualRefurbQty = parseInt(document.getElementById('refurbQty').value) || 0;
+
+                if (newTotalQty !== prevTotal) {
+                    // 1. 최초 로드 시 (모두 0일 때) 전체 수량을 리퍼브로 몰아줍니다.
+                    if (prevTotal === 0 && actualMainQty === 0 && actualRefurbQty === 0) {
+                        actualMainQty = 0;
+                        actualRefurbQty = newTotalQty;
+                    } else {
+                        // 2. 수량이 변할 때: 사용자가 직접 고친 정품 수량은 그대로 두고, 변동 가감치를 리퍼브에 적용합니다.
+                        actualRefurbQty = newTotalQty - actualMainQty;
+                        
+                        // 만약 전체 수량이 너무 줄어들어 리퍼브가 음수가 되면, 리퍼브를 0으로 만들고 정품을 줄입니다.
+                        if (actualRefurbQty < 0) {
+                            actualRefurbQty = 0;
+                            actualMainQty = newTotalQty;
+                        }
+                    }
+                    document.getElementById('refurbQty').value = actualRefurbQty;
+                    document.getElementById('mainQty').value = actualMainQty;
+                }
+                // -----------------------------------------------------------------
+
+                // 2. [추가] 50장 이상일 때 드롭다운 항목을 강제로 변경
+                const discountSelect = document.getElementById('discountSelect');
+                // 현재 입력창에 있는 정품 수량을 숫자로 가져옵니다.
+                const currentMainQty = p(document.getElementById('mainQty').value);
+
+                if (newTotalQty > 0) { 
+                    if (newTotalQty >= 60 || currentMainQty >= 60) {
+                        // 50장 이상이면 20만원 할인으로 자동 변경
+                        discountSelect.value = "200000"; 
+                    } else {
+                        // 50장 미만이면 0원으로 돌아감 (사용자가 원하는 로직 유지)
+                        discountSelect.value = "0"; 
+                    }
+                }
+
+                // 1. 시공 방식(방문 vs 셀프) 값 가져오기
+                const installtype = document.getElementById('installtype') ? document.getElementById('installtype').value : 'professional';
+
+                let finalInstallFee = 0;
+                let installText = "";
+
+                // 2. 선택 방식에 따른 요금(시공비 or 택배비) 계산
+                if (installtype === 'self') {
+                    // 셀프 시공 시: 8장당 1박스, 박스당 8,000원
+                    const boxCount = Math.ceil(newTotalQty / 8);
+                    finalInstallFee = boxCount * 8000;
+                    installText = `${f(finalInstallFee)}원 (8,000원/1박스(8장))`;
+                } else {
+                    // 전문 시공 시: 기존 할인 로직 유지
+                    let discountVal = parseInt(document.getElementById('discountSelect').value) || 0;
+                    let discountNm = document.getElementById('discountName').value || '할인';
+                    finalInstallFee = Math.max(0, baseInstallFee - discountVal);
+                    installText = `${f(finalInstallFee)}원`;
+                    if (discountVal > 0) {
+                        installText += ` (${discountNm} ${f(discountVal)}원 할인 적용됨)`;
+                    }
+                }
+
+                // 3. [기존 코드 유지] 이제 '변경 된' 드롭다운에서 값을 읽어옴 (오류 없음!)
+                let discountVal = parseInt(discountSelect.value) || 0;
+
+                // [삭제] 대입 순서 꼬임을 방지하기 위해 이 위치에 있던 수량 동기화 코드는 위쪽으로 이동되었습니다.
+
+                let pricingTitle = "#닥터매트680 ";
+                if (actualMainQty > 0 && actualRefurbQty > 0) pricingTitle += "정품+리퍼브 혼합 가격";
+                else if (actualMainQty > 0) pricingTitle += "정품 가격";
+                else pricingTitle += "리퍼브 가격";
+
+                const matCost22 = (p22m * actualMainQty) + (p22r * actualRefurbQty);
+                const matCost26 = (p26m * actualMainQty) + (p26r * actualRefurbQty);
+
+                const cashRate = parseFloat(document.getElementById('cashDiscountRate').value) || 0;
+                const cashDiscountItemRate = parseFloat(document.getElementById('cashDiscountItemRate').value) || 0;
+
+                let text = `고객님, 기다려 주셔서 감사합니다. 🙂\n`;
+                text += `"${addr}" ` 
+                text += `견적 안내해드리겠습니다.\n`;
+                text += `[본 견적은 가구나 가전이 없는 공실 상태 기준으로 산정되었습니다.]\n\n\n\n\n`;
+
+                text += `${activeZones.map(z=>z.name).join('/') || '선택 구역'}\n\n`;
+                activeZones.forEach(z => { text += `• ${z.name} 매트 장수: ${z.qty}장\n`; });
+                text += `\n총 매트 수량은 ◆최대 ${newTotalQty}장◆으로 예상됩니다!\n\n\n\n\n`;
+                
+                const getCostDetail = (mainP, mainQ, refurbP, refurbQ) => {
+                    let parts = [];
+                    if (refurbQ > 0) parts.push(`${f(refurbP)}원 x ${refurbQ}장(리퍼브)`);
+                    if (mainQ > 0) parts.push(`${f(mainP)}원 x ${mainQ}장(정품)`);
+                    return parts.join(' + ');
+                };
+
+                const generateCostSection = (title, isCash) => {
+                    let sectionText = `${pricingTitle}\n`;
+                    sectionText += `[※ ${title}]\n\n`;
+
+                    let curP22m = p22m;
+                    let curP22r = p22r;
+                    let curP26m = p26m;
+                    let curP26r = p26r;
+
+                    if (isCash && cashDiscountItemRate > 0) {
+                        const itemRateMultiplier = (100 - cashDiscountItemRate) / 100;
+                        curP22m = Math.max(0, Math.round(curP22m * itemRateMultiplier));
+                        curP22r = Math.max(0, Math.round(curP22r * itemRateMultiplier));
+                        curP26m = Math.max(0, Math.round(curP26m * itemRateMultiplier));
+                        curP26r = Math.max(0, Math.round(curP26r * itemRateMultiplier));
+                    }
+
+                    let curMatCost22 = (curP22m * actualMainQty) + (curP22r * actualRefurbQty);
+                    let curMatCost26 = (curP26m * actualMainQty) + (curP26r * actualRefurbQty);
+
+                    let supP22m = isCash ? curP22m : Math.round(curP22m / 1.1);
+                    let supP22r = isCash ? curP22r : Math.round(curP22r / 1.1);
+                    let supP26m = isCash ? curP26m : Math.round(curP26m / 1.1);
+                    let supP26r = isCash ? curP26r : Math.round(curP26r / 1.1);
+
+                    let supMatCost22 = (supP22m * actualMainQty) + (supP22r * actualRefurbQty);
+                    let supMatCost26 = (supP26m * actualMainQty) + (supP26r * actualRefurbQty);
+
+                    let vat22 = isCash ? 0 : curMatCost22 - supMatCost22;
+                    let vat26 = isCash ? 0 : curMatCost26 - supMatCost26;
+
+                    // 적용할 총액 (시공비 포함)
+                    let total22 = curMatCost22 + finalInstallFee;
+                    let total26 = curMatCost26 + finalInstallFee;
+
+                    if (isCash && cashRate > 0) {
+                        const rateMultiplier = (100 - cashRate) / 100;
+                        total22 = Math.floor(total22 * rateMultiplier);
+                        total26 = Math.floor(total26 * rateMultiplier);
+                    }
+
+                    if (installtype === 'self') {
+                        sectionText += `◆닥터매트 2.2cm 셀프 시공 시 (택배 배송)\n`;
+                        sectionText += `-매트 비용: ${getCostDetail(supP22m, actualMainQty, supP22r, actualRefurbQty)} = ${f(supMatCost22)}원\n`;
+                        if (!isCash) sectionText += `-부가세(10%): ${f(vat22)}원\n`;
+                        sectionText += `-배송비: ${installText}\n`;
+                        if (isCash && cashRate > 0) {
+                            sectionText += `-총 합계 (할인적용): ${f(total22)}원\n\n`;
+                        } else {
+                            if (!isCash) sectionText += `-총 합계: ${f(supMatCost22)}원 + ${f(vat22)}원 + ${f(finalInstallFee)}원 = ${f(total22)}원\n\n`;
+                            else sectionText += `-총 합계: ${f(curMatCost22)}원 + ${f(finalInstallFee)}원 = ${f(total22)}원\n\n`;
+                        }
+
+                        sectionText += `◆닥터매트 2.6cm 셀프 시공 시 (택배 배송)\n`;
+                        sectionText += `-매트 비용: ${getCostDetail(supP26m, actualMainQty, supP26r, actualRefurbQty)} = ${f(supMatCost26)}원\n`;
+                        if (!isCash) sectionText += `-부가세(10%): ${f(vat26)}원\n`;
+                        sectionText += `-배송비: ${installText}\n`;
+                        if (isCash && cashRate > 0) {
+                            sectionText += `-총 합계 (할인적용): ${f(total26)}원\n\n\n\n\n`;
+                        } else {
+                            if (!isCash) sectionText += `-총 합계: ${f(supMatCost26)}원 + ${f(vat26)}원 + ${f(finalInstallFee)}원 = ${f(total26)}원\n\n\n\n\n`;
+                            else sectionText += `-총 합계: ${f(curMatCost26)}원 + ${f(finalInstallFee)}원 = ${f(total26)}원\n\n\n\n\n`;
+                        }
+                    } else {
+                        sectionText += `◆닥터매트 2.2cm 시공 시\n`;
+                        sectionText += `-매트 비용: ${getCostDetail(supP22m, actualMainQty, supP22r, actualRefurbQty)} = ${f(supMatCost22)}원\n`;
+                        if (!isCash) sectionText += `-부가세(10%): ${f(vat22)}원\n`;
+                        sectionText += `-시공비: ${installText}\n`;
+                        if (isCash && cashRate > 0) {
+                            sectionText += `-총 합계 (할인적용): ${f(total22)}원\n\n`;
+                        } else {
+                            if (!isCash) sectionText += `-총 합계: ${f(supMatCost22)}원 + ${f(vat22)}원 + ${f(finalInstallFee)}원 = ${f(total22)}원\n\n`;
+                            else sectionText += `-총 합계: ${f(curMatCost22)}원 + ${f(finalInstallFee)}원 = ${f(total22)}원\n\n`;
+                        }
+
+                        sectionText += `◆닥터매트 2.6cm 시공 시\n`;
+                        sectionText += `-매트 비용: ${getCostDetail(supP26m, actualMainQty, supP26r, actualRefurbQty)} = ${f(supMatCost26)}원\n`;
+                        if (!isCash) sectionText += `-부가세(10%): ${f(vat26)}원\n`;
+                        sectionText += `-시공비: ${installText}\n`;
+                        if (isCash && cashRate > 0) {
+                            sectionText += `-총 합계 (할인적용): ${f(total26)}원\n\n\n\n\n`;
+                        } else {
+                            if (!isCash) sectionText += `-총 합계: ${f(supMatCost26)}원 + ${f(vat26)}원 + ${f(finalInstallFee)}원 = ${f(total26)}원\n\n\n\n\n`;
+                            else sectionText += `-총 합계: ${f(curMatCost26)}원 + ${f(finalInstallFee)}원 = ${f(total26)}원\n\n\n\n\n`;
+                        }
+                    }
+                    return sectionText;
+                };
+
+                text += generateCostSection("부가세 포함 금액/카드 결제, 현금 영수증 발급 가능", false);
+                text += `========================================\n\n`;
+                text += generateCostSection("현금 결제 할인 적용 금액", true);
+                
+                /*text += `※ 계약금은 ${f(dPay)}원이며 입금 확인 시 예약 확정됩니다.\n`;
+                text += `※ 최종 금액은 시공 후 실제 사용된 수량으로 정산됩니다.`;*/
+
+                text += `견적 계산에 활용한 도면입니다.\n\n`;
+                // activeZones 배열을 돌며 순서대로 색상과 조사를 붙임
+                activeZones.forEach((z, index) => {
+                    const color = colors[index] || "지정된"; // 색상 배열을 넘어가면 '지정된' 표시
+                    text += `${z.name}${getJosa(z.name)} ${color} 영역`;
+
+                    if (index !== activeZones.length - 1) {
+                        text += `\n`;
+                    }
+                });
+                text += `으로 구분하여 견적 안내드렸습니다.\n`;
+                text += `\n----------------------------------------\n\n`;
+                text += `안내드린 견적보다 실제 결제 금액이 더 낮아질 수 있으며\n`;
+                text += `집 안 구조물이나 가구 위치에 따라 예상보다 매트가 적게 사용되기도 합니다. (${f(mQty)}장 내외)\n`;
+                text += `\n----------------------------------------\n\n`;
+                text += `최종 결제 금액은 견적서 기준이 아닌, 실제 시공에 사용된 매트 수량에 따라 확정됩니다.\n`;
+                text += `(▶ 실제 사용된 수량만큼만 정직하게 결제되니 안심하세요. ◀)\n`;
+                text += `\n----------------------------------------\n\n`;
+                text += `추가로 궁금한 점이 있으시면 언제든지 채팅이나 전화(010-2234-5171)로 문의해 주세요.\n`;
+                text += `고객님의 궁금증을 친절히 해결해 드리겠습니다. 감사합니다! 🙂`;
+
+                document.getElementById('output').value = text;
+            } catch (e) { console.error(e); }
+        }
+
+        window.onload = () => { ["거실", "복도", "주방"].forEach(n => addZone(n)); updateAll(); };
+        async function copyText() {
+            const output = document.getElementById('output');
+            output.select();
+            document.execCommand('copy');
+            alert("복사되었습니다.");
+        }
+        function clearAllData() { if(confirm("모든 데이터를 초기화하시겠습니까?")) location.reload(); }
+    </script>
+</body>
+</html>
