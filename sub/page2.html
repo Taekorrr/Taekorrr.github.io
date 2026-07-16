@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebP to PNG 변환기 ⚡ 초고속 무손실 로컬 변환</title>
+  
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- JSZip (for Batch Zip Download) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" referrerpolicy="no-referrer"></script>
+
+  <style>
+    /* Premium CSS Design System */
+    :root {
+      --bg-gradient-start: #080b11;
+      --bg-gradient-end: #121824;
+      --card-bg: rgba(18, 24, 38, 0.6);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --primary-gradient: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+      --accent-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      --success-gradient: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-glow: 0 0 15px rgba(0, 242, 254, 0.4);
+      --shadow-premium: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+      --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #1e293b 0%, var(--bg-gradient-start) 60%, var(--bg-gradient-end) 100%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1.5rem;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Container layout */
+    .container {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+      z-index: 10;
+    }
+
+    /* Header styling */
+    header {
+      text-align: center;
+      margin-bottom: 0.5rem;
+    }
+
+    header h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffffff 30%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    header h1 span.glow-emoji {
+      filter: drop-shadow(0 0 10px rgba(0, 242, 254, 0.6));
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      font-weight: 400;
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* Drag and Drop Zone */
+    .dropzone {
+      background: var(--card-bg);
+      border: 2px dashed rgba(79, 172, 254, 0.3);
+      border-radius: 20px;
+      padding: 3.5rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: var(--transition-smooth);
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-premium);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .dropzone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.05) 0%, rgba(79, 172, 254, 0.05) 100%);
+      opacity: 0;
+      transition: var(--transition-smooth);
+      z-index: 1;
+    }
+
+    .dropzone:hover {
+      border-color: #00f2fe;
+      transform: translateY(-2px);
+      box-shadow: 0 15px 35px -5px rgba(0, 242, 254, 0.15);
+    }
+
+    .dropzone:hover::before, .dropzone.dragover::before {
+      opacity: 1;
+    }
+
+    .dropzone.dragover {
+      border-color: #43e97b;
+      transform: scale(0.995);
+      box-shadow: 0 0 25px rgba(67, 233, 123, 0.2);
+    }
+
+    .dropzone-content {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .upload-icon-container {
+      width: 70px;
+      height: 70px;
+      background: rgba(79, 172, 254, 0.1);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 0.5rem;
+      transition: var(--transition-smooth);
+      border: 1px solid rgba(79, 172, 254, 0.2);
+    }
+
+    .dropzone:hover .upload-icon-container {
+      background: rgba(79, 172, 254, 0.2);
+      transform: scale(1.1);
+      box-shadow: var(--text-glow);
+    }
+
+    .upload-icon {
+      width: 32px;
+      height: 32px;
+      fill: none;
+      stroke: #00f2fe;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .dropzone h3 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .dropzone p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    /* Main Dashboard Layout */
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (min-width: 900px) {
+      .dashboard {
+        grid-template-columns: 3fr 1fr;
+      }
+    }
+
+    /* Panel Card Styles */
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 1.75rem;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-premium);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .panel-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 0.75rem;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* Control Buttons */
+    .control-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0.75rem 1.25rem;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: var(--transition-smooth);
+      color: #fff;
+      outline: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .btn-primary {
+      background: var(--primary-gradient);
+      box-shadow: var(--text-glow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 25px rgba(0, 242, 254, 0.7);
+    }
+
+    .btn-success {
+      background: var(--success-gradient);
+    }
+
+    .btn-success:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 20px rgba(67, 233, 123, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(239, 68, 68, 0.2) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+
+    .btn-danger:hover {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Queue list */
+    .file-list-container {
+      overflow-y: auto;
+      max-height: 480px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      background: rgba(0, 0, 0, 0.15);
+    }
+
+    .empty-state {
+      padding: 4rem 2rem;
+      text-align: center;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      stroke: var(--text-muted);
+      opacity: 0.3;
+      stroke-width: 1.5;
+    }
+
+    .file-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .file-table th {
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-muted);
+      font-weight: 500;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+    }
+
+    .file-table td {
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      vertical-align: middle;
+    }
+
+    .file-table tr {
+      transition: var(--transition-smooth);
+    }
+
+    .file-table tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .cell-info {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    .preview-thumbnail {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .file-details {
+      display: flex;
+      flex-direction: column;
+      max-width: 250px;
+    }
+
+    .file-name {
+      color: #fff;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.88rem;
+    }
+
+    .file-dimens {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      margin-top: 0.2rem;
+    }
+
+    .size-badge {
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.8rem;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      color: #e5e7eb;
+    }
+
+    .size-arrow {
+      color: #00f2fe;
+      font-weight: bold;
+      margin: 0 0.25rem;
+    }
+
+    .saving-percentage {
+      color: #43e97b;
+      font-weight: 600;
+      margin-left: 0.4rem;
+      font-size: 0.75rem;
+    }
+
+    /* Statuses */
+    .status-container {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-weight: 500;
+      font-size: 0.85rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .status-waiting { color: #f59e0b; }
+    .status-waiting .status-dot { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+
+    .status-converting { color: #00f2fe; }
+    .status-converting .status-dot {
+      background: #00f2fe;
+      box-shadow: 0 0 8px #00f2fe;
+      animation: pulse 1s infinite alternate;
+    }
+
+    .status-completed { color: #10b981; }
+    .status-completed .status-dot { background: #10b981; box-shadow: 0 0 8px #10b981; }
+
+    .status-failed { color: #ef4444; }
+    .status-failed .status-dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    /* Action triggers inside table */
+    .row-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: var(--transition-smooth);
+    }
+
+    .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .btn-icon.download-btn:hover:not(:disabled) {
+      background: var(--primary-gradient);
+      color: #fff;
+      box-shadow: var(--text-glow);
+    }
+
+    .btn-icon.delete-btn:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+
+    .btn-icon svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+    }
+
+    .btn-icon:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    /* Stats Sidebar styling */
+    .stats-card {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .stat-value.highlight {
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stat-value.success {
+      background: var(--success-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Toast styling */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 1000;
+    }
+
+    .toast {
+      background: rgba(18, 24, 38, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #fff;
+      padding: 1rem 1.25rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.9rem;
+      min-width: 280px;
+      transform: translateY(100px);
+      opacity: 0;
+      animation: toastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      border-left: 4px solid #00f2fe;
+    }
+
+    .toast.success {
+      border-left-color: #10b981;
+    }
+
+    .toast.error {
+      border-left-color: #ef4444;
+    }
+
+    .toast-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .toast-icon svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* Keyframes */
+    @keyframes pulse {
+      0% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+
+    @keyframes toastSlideIn {
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeOut {
+      to {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+    }
+
+    .fade-out {
+      animation: fadeOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Footer styling */
+    footer {
+      text-align: center;
+      margin-top: auto;
+      padding: 2.5rem 0 1rem;
+      color: rgba(255, 255, 255, 0.25);
+      font-size: 0.8rem;
+    }
+
+    footer a {
+      color: rgba(255, 255, 255, 0.4);
+      text-decoration: none;
+      transition: var(--transition-smooth);
+    }
+
+    footer a:hover {
+      color: #00f2fe;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    
+    <!-- Title / Header -->
+    <header>
+      <h1><span class="glow-emoji">⚡</span>WebP to PNG 변환기</h1>
+      <p>빠르고 안전한 100% 로컬 브라우저 변환. 소중한 파일은 서버로 전송되지 않고 본인 컴퓨터에서 안전하게 처리됩니다.</p>
+    </header>
+
+    <!-- Drag and Drop Area -->
+    <div id="dropzone" class="dropzone">
+      <input type="file" id="fileInput" multiple accept="image/webp" style="display: none;">
+      <div class="dropzone-content">
+        <div class="upload-icon-container">
+          <svg class="upload-icon" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+          </svg>
+        </div>
+        <h3>WebP 파일을 여기에 드래그 앤 드롭</h3>
+        <p>또는 이곳을 클릭하여 컴퓨터에서 파일 업로드</p>
+      </div>
+    </div>
+
+    <!-- Main Section (Dashboard) -->
+    <div class="dashboard">
+      
+      <!-- Conversion Queue Panel -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>변환 작업 목록</span>
+          <span class="badge" id="queueBadge">0개 대기중</span>
+        </div>
+
+        <!-- Button Actions -->
+        <div class="control-actions">
+          <button id="convertAllBtn" class="btn btn-primary" disabled>
+            <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            일괄 변환 시작
+          </button>
+          <button id="downloadZipBtn" class="btn btn-success" disabled>
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            ZIP 일괄 다운로드
+          </button>
+          <button id="clearBtn" class="btn btn-danger" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            목록 지우기
+          </button>
+        </div>
+
+        <!-- Scrollable Table -->
+        <div class="file-list-container">
+          <div id="emptyState" class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <p style="margin-top: 1rem;">목록이 비어 있습니다. WebP 파일을 업로드해 주세요.</p>
+          </div>
+
+          <table id="fileTable" class="file-table" style="display: none;">
+            <thead>
+              <tr>
+                <th>이미지 정보</th>
+                <th>상태</th>
+                <th>크기 비교</th>
+                <th>작업</th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody">
+              <!-- Dynamically populated rows -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stats Panel (Sidebar) -->
+      <div class="panel stats-card">
+        <div class="panel-title">
+          <span>변환 통계</span>
+        </div>
+
+        <div class="stat-box">
+          <span class="stat-label">총 파일 수</span>
+          <span class="stat-value" id="totalFiles">0</span>
+        </div>
+
+        <div class="stat-box">
+          <span class="stat-label">완료됨</span>
+          <span class="stat-value success" id="completedFiles">0</span>
+        </div>
+
+        <div class="stat-box">
+          <span class="stat-label">절약된 용량</span>
+          <span class="stat-value highlight" id="savedSize">0 KB</span>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Footer -->
+  <footer>
+    <p>Client-Side Converter &copy; 2026. Designed with &hearts; for Taekwoo.</p>
+  </footer>
+
+  <script>
+    // State management
+    const state = {
+      files: [],
+      isProcessing: false
+    };
+
+    // DOM Elements
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const queueBadge = document.getElementById('queueBadge');
+    const convertAllBtn = document.getElementById('convertAllBtn');
+    const downloadZipBtn = document.getElementById('downloadZipBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const emptyState = document.getElementById('emptyState');
+    const fileTable = document.getElementById('fileTable');
+    const fileTableBody = document.getElementById('fileTableBody');
+    
+    // Stats elements
+    const totalFilesEl = document.getElementById('totalFiles');
+    const completedFilesEl = document.getElementById('completedFiles');
+    const savedSizeEl = document.getElementById('savedSize');
+    const toastContainer = document.getElementById('toastContainer');
+
+    // Drag & Drop handlers
+    dropzone.addEventListener('click', () => fileInput.click());
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('dragover');
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      handleSelectedFiles(files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const files = e.target.files;
+      handleSelectedFiles(files);
+      fileInput.value = ''; // Reset input to allow choosing same file
+    });
+
+    // Button event listeners
+    convertAllBtn.addEventListener('click', convertAll);
+    downloadZipBtn.addEventListener('click', downloadAllAsZip);
+    clearBtn.addEventListener('click', clearQueue);
+
+    // Toast Notifications
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      
+      let icon = '';
+      if (type === 'success') {
+        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+      } else if (type === 'error') {
+        icon = `<svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
+      }
+      
+      toast.innerHTML = `
+        <div class="toast-icon">${icon}</div>
+        <div>${message}</div>
+      `;
+      
+      toastContainer.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.classList.add('fade-out');
+        toast.addEventListener('animationend', () => {
+          toast.remove();
+        });
+      }, 3500);
+    }
+
+    // Format file sizes
+    function formatBytes(bytes, decimals = 2) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const dm = decimals < 0 ? 0 : decimals;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    // Read and parse added files
+    function handleSelectedFiles(filesList) {
+      const webpFiles = Array.from(filesList).filter(file => {
+        const isWebP = file.type === 'image/webp' || file.name.toLowerCase().endsWith('.webp');
+        if (!isWebP) {
+          showToast(`'${file.name}'은(는) WebP 형식이 아닙니다.`, 'error');
+        }
+        return isWebP;
+      });
+
+      if (webpFiles.length === 0) return;
+
+      const promises = webpFiles.map(file => {
+        // Prevent duplicate file addition (by name and size)
+        const isDuplicate = state.files.some(f => f.file.name === file.name && f.file.size === file.size);
+        if (isDuplicate) return Promise.resolve(null);
+
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const fileObj = {
+                id: crypto.randomUUID(),
+                file: file,
+                src: e.target.result,
+                width: img.naturalWidth,
+                height: img.naturalHeight,
+                status: 'waiting', // waiting, converting, completed, failed
+                pngBlob: null,
+                pngSize: null,
+                error: null
+              };
+              resolve(fileObj);
+            };
+            img.onerror = () => {
+              // Corrupt or unreadable WebP
+              const fileObj = {
+                id: crypto.randomUUID(),
+                file: file,
+                src: null,
+                width: 0,
+                height: 0,
+                status: 'failed',
+                pngBlob: null,
+                pngSize: null,
+                error: '이미지를 로드할 수 없습니다.'
+              };
+              resolve(fileObj);
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      Promise.all(promises).then(results => {
+        const addedFiles = results.filter(f => f !== null);
+        if (addedFiles.length > 0) {
+          state.files = [...state.files, ...addedFiles];
+          updateUI();
+          showToast(`${addedFiles.length}개의 WebP 파일이 추가되었습니다.`);
+        }
+      });
+    }
+
+    // Delete single item from queue
+    function deleteFile(id) {
+      state.files = state.files.filter(f => f.id !== id);
+      updateUI();
+    }
+
+    // Clear whole queue
+    function clearQueue() {
+      state.files = [];
+      state.isProcessing = false;
+      updateUI();
+      showToast('목록이 비워졌습니다.');
+    }
+
+    // Update the whole interface based on current state
+    function updateUI() {
+      // Manage views
+      if (state.files.length === 0) {
+        emptyState.style.display = 'flex';
+        fileTable.style.display = 'none';
+        convertAllBtn.disabled = true;
+        downloadZipBtn.disabled = true;
+        clearBtn.disabled = true;
+      } else {
+        emptyState.style.display = 'none';
+        fileTable.style.display = 'table';
+        clearBtn.disabled = false;
+
+        // Check if there are waitings to convert
+        const hasWaiting = state.files.some(f => f.status === 'waiting');
+        convertAllBtn.disabled = !hasWaiting || state.isProcessing;
+
+        // Check if there are completed ones to zip
+        const hasCompleted = state.files.some(f => f.status === 'completed');
+        downloadZipBtn.disabled = !hasCompleted;
+      }
+
+      // Badge count
+      const waitingCount = state.files.filter(f => f.status === 'waiting').length;
+      queueBadge.textContent = `${waitingCount}개 대기중`;
+
+      // Render Rows
+      fileTableBody.innerHTML = '';
+      state.files.forEach(f => {
+        const tr = document.createElement('tr');
+        
+        // Thumbnail & Info
+        let imgTag = '<div class="preview-thumbnail"></div>';
+        if (f.src) {
+          imgTag = `<img src="${f.src}" class="preview-thumbnail" alt="${f.file.name}">`;
+        }
+
+        // Status column content
+        let statusHtml = '';
+        if (f.status === 'waiting') {
+          statusHtml = `<div class="status-container status-waiting"><span class="status-dot"></span>대기 중</div>`;
+        } else if (f.status === 'converting') {
+          statusHtml = `<div class="status-container status-converting"><span class="status-dot"></span>변환 중...</div>`;
+        } else if (f.status === 'completed') {
+          statusHtml = `<div class="status-container status-completed"><span class="status-dot"></span>완료</div>`;
+        } else if (f.status === 'failed') {
+          statusHtml = `<div class="status-container status-failed"><span class="status-dot"></span>실패</div>`;
+        }
+
+        // Size comparison content
+        let sizeCompHtml = `<span class="size-badge">${formatBytes(f.file.size)}</span>`;
+        if (f.status === 'completed' && f.pngSize) {
+          const ratio = ((f.pngSize - f.file.size) / f.file.size * 100).toFixed(0);
+          const ratioSign = ratio > 0 ? `+${ratio}%` : `${ratio}%`;
+          const ratioClass = ratio < 0 ? 'saving-percentage' : '';
+          sizeCompHtml = `
+            <span class="size-badge">${formatBytes(f.file.size)}</span>
+            <span class="size-arrow">&rarr;</span>
+            <span class="size-badge">${formatBytes(f.pngSize)}</span>
+            <span class="${ratioClass}" style="font-size:0.75rem; font-weight:600; color: ${ratio < 0 ? '#10b981' : '#f59e0b'}">${ratioSign}</span>
+          `;
+        } else if (f.status === 'failed') {
+          sizeCompHtml = `<span style="color:#ef4444; font-size:0.8rem;">${f.error || '에러'}</span>`;
+        }
+
+        // Action Buttons
+        const canDownload = f.status === 'completed';
+        
+        tr.innerHTML = `
+          <td>
+            <div class="cell-info">
+              ${imgTag}
+              <div class="file-details">
+                <span class="file-name" title="${f.file.name}">${f.file.name}</span>
+                <span class="file-dimens">${f.width ? `${f.width} &times; ${f.height} px` : '크기 확인 불가'}</span>
+              </div>
+            </div>
+          </td>
+          <td>${statusHtml}</td>
+          <td>${sizeCompHtml}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn-icon download-btn" title="PNG 다운로드" ${canDownload ? '' : 'disabled'} onclick="downloadSingle('${f.id}')">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              </button>
+              <button class="btn-icon delete-btn" title="목록에서 제거" onclick="deleteFile('${f.id}')">
+                <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </td>
+        `;
+        fileTableBody.appendChild(tr);
+      });
+
+      // Update Statistics
+      totalFilesEl.textContent = state.files.length;
+      
+      const completedCount = state.files.filter(f => f.status === 'completed').length;
+      completedFilesEl.textContent = completedCount;
+
+      // Calculate Space Saved (or changed)
+      let totalWebp = 0;
+      let totalPng = 0;
+      state.files.forEach(f => {
+        if (f.status === 'completed') {
+          totalWebp += f.file.size;
+          totalPng += f.pngSize;
+        }
+      });
+      const savedBytes = totalWebp - totalPng;
+      
+      if (savedBytes > 0) {
+        savedSizeEl.textContent = `${formatBytes(savedBytes)} 절약`;
+        savedSizeEl.className = 'stat-value success';
+      } else if (savedBytes < 0) {
+        // PNG typically has slightly larger file size since WebP is highly compressed lossy/lossless format.
+        savedSizeEl.textContent = `${formatBytes(Math.abs(savedBytes))} 증가`;
+        savedSizeEl.className = 'stat-value';
+        savedSizeEl.style.color = '#ef4444';
+      } else {
+        savedSizeEl.textContent = '0 KB';
+        savedSizeEl.className = 'stat-value';
+        savedSizeEl.style.color = '#f3f4f6';
+      }
+    }
+
+    // Convert WebP image to PNG blob using canvas
+    function convertWebPToPng(fileObj) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          
+          canvas.toBlob((blob) => {
+            if (blob) {
+              resolve({
+                success: true,
+                blob: blob,
+                size: blob.size
+              });
+            } else {
+              resolve({
+                success: false,
+                error: 'Canvas 변환 에러'
+              });
+            }
+          }, 'image/png');
+        };
+        img.onerror = () => {
+          resolve({
+            success: false,
+            error: '이미지를 그릴 수 없습니다.'
+          });
+        };
+        img.src = fileObj.src;
+      });
+    }
+
+    // Convert all waiting files
+    async function convertAll() {
+      if (state.isProcessing) return;
+      state.isProcessing = true;
+      convertAllBtn.disabled = true;
+
+      const waitingFiles = state.files.filter(f => f.status === 'waiting');
+      if (waitingFiles.length === 0) {
+        state.isProcessing = false;
+        return;
+      }
+
+      showToast('일괄 변환을 시작합니다...');
+
+      for (let i = 0; i < waitingFiles.length; i++) {
+        const f = waitingFiles[i];
+        f.status = 'converting';
+        updateUI();
+
+        const result = await convertWebPToPng(f);
+        if (result.success) {
+          f.status = 'completed';
+          f.pngBlob = result.blob;
+          f.pngSize = result.size;
+        } else {
+          f.status = 'failed';
+          f.error = result.error;
+        }
+        updateUI();
+      }
+
+      state.isProcessing = false;
+      showToast('모든 대기 파일의 변환이 완료되었습니다!');
+      updateUI();
+    }
+
+    // Download single PNG file
+    function downloadSingle(id) {
+      const f = state.files.find(f => f.id === id);
+      if (!f || !f.pngBlob) return;
+
+      const url = URL.createObjectURL(f.pngBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      // Change extension webp to png
+      const originalName = f.file.name;
+      const pngName = originalName.replace(/\.webp$/i, '') + '.png';
+      a.download = pngName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`'${pngName}' 다운로드 완료!`);
+    }
+
+    // Download all completed PNG files bundled as ZIP
+    async function downloadAllAsZip() {
+      const completedFiles = state.files.filter(f => f.status === 'completed');
+      if (completedFiles.length === 0) return;
+
+      if (typeof JSZip === 'undefined') {
+        showToast('ZIP 라이브러리가 로드되지 않았습니다. 잠시 후 다시 시도해 주세요.', 'error');
+        return;
+      }
+
+      showToast('압축 파일(ZIP) 생성 중...');
+      const zip = new JSZip();
+
+      completedFiles.forEach(f => {
+        const originalName = f.file.name;
+        const pngName = originalName.replace(/\.webp$/i, '') + '.png';
+        zip.file(pngName, f.pngBlob);
+      });
+
+      try {
+        const content = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'converted_png_images.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('ZIP 파일 다운로드 완료!');
+      } catch (err) {
+        showToast('ZIP 파일 생성 중 오류가 발생했습니다.', 'error');
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>
